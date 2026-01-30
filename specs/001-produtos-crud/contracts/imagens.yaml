@@ -1,0 +1,237 @@
+openapi: 3.0.3
+info:
+  title: API de Upload/Download de Imagens de Produtos
+  description: Endpoints para upload e download de imagens de produtos
+  version: 1.0.0
+
+paths:
+  /api/produtos/{id}/imagem:
+    post:
+      summary: Upload de imagem para produto
+      description: |
+        Faz upload de uma imagem (JPEG ou PNG) para um produto existente.
+        Substitui imagem anterior se produto já tiver imagem associada.
+        
+        **Validações**:
+        - Formato: Apenas JPEG (image/jpeg) e PNG (image/png)
+        - Tamanho máximo: 5MB
+        - Produto deve existir
+        
+        **Comportamento**:
+        - Se produto já tem imagem, arquivo anterior é removido e substituído pelo novo
+        - Caminho da imagem é armazenado no campo `caminhoImagem` do produto
+        - Link para download é incluído nas respostas HATEOAS do produto
+      operationId: uploadImagemProduto
+      tags:
+        - produtos
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Identificador único do produto
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                arquivo:
+                  type: string
+                  format: binary
+                  description: Arquivo de imagem (JPEG ou PNG, máximo 5MB)
+            encoding:
+              arquivo:
+                contentType: image/jpeg, image/png
+      responses:
+        '201':
+          description: Imagem enviada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdutoResponse'
+              examples:
+                sucesso:
+                  summary: Imagem enviada com sucesso
+                  value:
+                    id: "550e8400-e29b-41d4-a716-446655440000"
+                    nome: "Notebook Dell"
+                    preco: 3499.99
+                    caminhoImagem: "images/550e8400-e29b-41d4-a716-446655440000.jpg"
+                    _links:
+                      self:
+                        href: "http://localhost:8080/api/produtos/550e8400-e29b-41d4-a716-446655440000"
+                      imagem:
+                        href: "http://localhost:8080/api/produtos/550e8400-e29b-41d4-a716-446655440000/imagem"
+        '400':
+          description: Requisição inválida (formato ou tamanho inválido)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                formato_invalido:
+                  summary: Formato de arquivo inválido
+                  value:
+                    type: "about:blank"
+                    title: "Bad Request"
+                    status: 400
+                    detail: "Formato de arquivo inválido. Apenas JPEG e PNG são aceitos."
+                    instance: "/api/produtos/550e8400-e29b-41d4-a716-446655440000/imagem"
+                tamanho_excessivo:
+                  summary: Tamanho de arquivo excessivo
+                  value:
+                    type: "about:blank"
+                    title: "Bad Request"
+                    status: 400
+                    detail: "Tamanho de arquivo excede o limite máximo de 5MB."
+                    instance: "/api/produtos/550e8400-e29b-41d4-a716-446655440000/imagem"
+        '404':
+          description: Produto não encontrado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Erro interno do servidor
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    
+    get:
+      summary: Download de imagem do produto
+      description: |
+        Baixa a imagem associada a um produto.
+        
+        **Comportamento**:
+        - Retorna arquivo de imagem com Content-Type apropriado (image/jpeg ou image/png)
+        - Se produto não tem imagem, retorna 404 (Not Found)
+        - Se produto não existe, retorna 404 (Not Found)
+      operationId: downloadImagemProduto
+      tags:
+        - produtos
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Identificador único do produto
+      responses:
+        '200':
+          description: Arquivo de imagem
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: inline; filename="550e8400-e29b-41d4-a716-446655440000.jpg"
+        '404':
+          description: Produto não encontrado ou produto não tem imagem
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Erro interno do servidor
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+components:
+  schemas:
+    ProdutoResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        nome:
+          type: string
+          example: "Notebook Dell"
+        descricao:
+          type: string
+          nullable: true
+          example: "Notebook Dell Inspiron 15"
+        preco:
+          type: number
+          format: decimal
+          example: 3499.99
+        quantidadeEstoque:
+          type: integer
+          example: 10
+        ativo:
+          type: boolean
+          example: true
+        caminhoImagem:
+          type: string
+          nullable: true
+          example: "images/550e8400-e29b-41d4-a716-446655440000.jpg"
+        dataCriacao:
+          type: string
+          format: date-time
+          example: "2026-01-27T10:00:00Z"
+        dataAtualizacao:
+          type: string
+          format: date-time
+          example: "2026-01-27T10:00:00Z"
+        _links:
+          type: object
+          description: Links HATEOAS
+          properties:
+            self:
+              $ref: '#/components/schemas/Link'
+            imagem:
+              $ref: '#/components/schemas/Link'
+              description: Link para download de imagem (apenas quando caminhoImagem não é null)
+    
+    Link:
+      type: object
+      properties:
+        href:
+          type: string
+          format: uri
+          example: "http://localhost:8080/api/produtos/550e8400-e29b-41d4-a716-446655440000"
+    
+    ProblemDetails:
+      type: object
+      description: Formato RFC 7807 Problem Details for HTTP APIs
+      properties:
+        type:
+          type: string
+          format: uri
+          example: "about:blank"
+        title:
+          type: string
+          example: "Bad Request"
+        status:
+          type: integer
+          example: 400
+        detail:
+          type: string
+          example: "Formato de arquivo inválido"
+        instance:
+          type: string
+          format: uri
+          example: "/api/produtos/550e8400-e29b-41d4-a716-446655440000/imagem"
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance

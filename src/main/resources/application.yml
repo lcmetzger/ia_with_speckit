@@ -1,0 +1,58 @@
+spring:
+  application:
+    name: produtos-api
+  
+  datasource:
+    url: jdbc:h2:file:./data/produtosdb
+    # url: jdbc:h2:mem:produtosdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: 
+  
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.H2Dialect
+  
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+server:
+  port: 8080
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+
+logging:
+  level:
+    com.example.produtos: INFO
+    org.springframework.web: INFO
+    org.hibernate.SQL: INFO
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+    
+relatorios:
+  diretorio: reports
+  timeout-segundos: 60
+  expiracao-horas: 24
+
+produtos:
+  imagens:
+    diretorio: images
+    tamanho-maximo-mb: 5
+    formatos-aceitos: jpeg,png

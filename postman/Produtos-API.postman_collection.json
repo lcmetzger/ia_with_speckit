@@ -1,0 +1,570 @@
+{
+	"info": {
+		"_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+		"name": "Produtos API",
+		"description": "Coleção completa da API REST de Produtos com suporte a relatórios em CSV e PDF",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Produtos",
+			"item": [
+				{
+					"name": "Criar Produto",
+					"id": "req-001",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 201) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set(\"produtoId\", response.id);",
+									"    console.log(\"✓ produtoId atualizado automaticamente:\", response.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"Notebook Dell\",\n  \"descricao\": \"Notebook Dell Inspiron 15\",\n  \"preco\": 3499.99,\n  \"quantidadeEstoque\": 10\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos"
+							]
+						},
+						"description": "Cria um novo produto no sistema. O ID é capturado automaticamente na variável produtoId."
+					},
+					"response": []
+				},
+				{
+					"name": "Listar Produtos",
+					"id": "req-002",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos?ativo=true&page=0&size=20",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos"
+							],
+							"query": [
+								{
+									"key": "ativo",
+									"value": "true",
+									"description": "Filtro por status (true=ativos, false=inativos, null=todos)"
+								},
+								{
+									"key": "page",
+									"value": "0",
+									"description": "Número da página (inicia em 0)"
+								},
+								{
+									"key": "size",
+									"value": "20",
+									"description": "Tamanho da página (máximo 20)"
+								}
+							]
+						},
+						"description": "Lista produtos com paginação e filtro opcional. Ordenados alfabeticamente por nome (A-Z)"
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar Produto por ID",
+					"id": "req-003",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Retorna detalhes de um produto específico"
+					},
+					"response": []
+				},
+				{
+					"name": "Atualizar Produto (PUT)",
+					"id": "req-004",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"Notebook Dell Atualizado\",\n  \"descricao\": \"Notebook Dell Inspiron 15 - Nova Geração\",\n  \"preco\": 3999.99,\n  \"quantidadeEstoque\": 15\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Atualiza todos os campos de um produto"
+					},
+					"response": []
+				},
+				{
+					"name": "Atualizar Produto Parcialmente (PATCH)",
+					"id": "req-005",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"preco\": 3799.99,\n  \"quantidadeEstoque\": 12\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Atualiza apenas os campos fornecidos"
+					},
+					"response": []
+				},
+				{
+					"name": "Desativar Produto",
+					"id": "req-006",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Desativa um produto sem removê-lo fisicamente (soft delete)"
+					},
+					"response": []
+				},
+				{
+					"name": "Aplicar Aumento de Preços",
+					"id": "req-007",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"percentual\": 10.0\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/aumento-precos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"aumento-precos"
+							]
+						},
+						"description": "Aplica um aumento percentual ao preço de todos os produtos (ativos e inativos). Operação transacional."
+					},
+					"response": []
+				},
+				{
+					"name": "Upload de Imagem",
+					"id": "req-008",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": [],
+									"description": "Arquivo de imagem (JPEG ou PNG, máximo 5MB)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/{{produtoId}}/imagem",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"{{produtoId}}",
+								"imagem"
+							]
+						},
+						"description": "Faz upload de uma imagem para um produto. Formatos aceitos: JPEG, PNG. Tamanho máximo: 5MB"
+					},
+					"response": []
+				},
+				{
+					"name": "Download de Imagem",
+					"id": "req-009",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/{{produtoId}}/imagem",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"{{produtoId}}",
+								"imagem"
+							]
+						},
+						"description": "Baixa a imagem associada a um produto. Retorna 404 se não tiver imagem."
+					},
+					"response": []
+				}
+			],
+			"description": "Operações CRUD para produtos"
+		},
+		{
+			"name": "Relatórios",
+			"item": [
+				{
+					"name": "Solicitar Relatório CSV",
+					"id": "req-010",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 202) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set(\"relatorioId\", response.id);",
+									"    console.log(\"✓ relatorioId atualizado automaticamente:\", response.id);",
+									"    console.log(\"Status inicial:\", response.status);",
+									"    console.log(\"Formato:\", response.formato);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"ativo\": true\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/relatorios?formato=csv",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"relatorios"
+							],
+							"query": [
+								{
+									"key": "formato",
+									"value": "csv",
+									"description": "Formato do relatório: csv ou pdf (case-insensitive)"
+								}
+							]
+						},
+						"description": "Solicita a geração de um relatório em formato CSV. Operação assíncrona. O ID é capturado automaticamente na variável relatorioId."
+					},
+					"response": []
+				},
+				{
+					"name": "Solicitar Relatório PDF",
+					"id": "req-011",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 202) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set(\"relatorioId\", response.id);",
+									"    console.log(\"✓ relatorioId atualizado automaticamente:\", response.id);",
+									"    console.log(\"Status inicial:\", response.status);",
+									"    console.log(\"Formato:\", response.formato);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"ativo\": true\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/relatorios?formato=pdf",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"relatorios"
+							],
+							"query": [
+								{
+									"key": "formato",
+									"value": "pdf",
+									"description": "Formato do relatório: csv ou pdf (case-insensitive)"
+								}
+							]
+						},
+						"description": "Solicita a geração de um relatório em formato PDF. Operação assíncrona. O ID é capturado automaticamente na variável relatorioId."
+					},
+					"response": []
+				},
+				{
+					"name": "Solicitar Relatório (Todos os Produtos)",
+					"id": "req-012",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 202) {",
+									"    const response = pm.response.json();",
+									"    pm.collectionVariables.set(\"relatorioId\", response.id);",
+									"    console.log(\"✓ relatorioId atualizado automaticamente:\", response.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/relatorios?formato=csv",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"relatorios"
+							],
+							"query": [
+								{
+									"key": "formato",
+									"value": "csv"
+								}
+							]
+						},
+						"description": "Solicita relatório de todos os produtos (sem filtro). Body pode ser vazio ou omitido. O ID é capturado automaticamente."
+					},
+					"response": []
+				},
+				{
+					"name": "Verificar Status do Relatório",
+					"id": "req-013",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const response = pm.response.json();",
+									"    console.log(\"Status atual:\", response.status);",
+									"    if (response.status === \"PRONTO\") {",
+									"        console.log(\"✓ Relatório pronto para download!\");",
+									"    } else if (response.status === \"PROCESSANDO\") {",
+									"        console.log(\"⏳ Relatório ainda processando...\");",
+									"    } else if (response.status === \"ERRO\") {",
+									"        console.log(\"✗ Erro ao gerar relatório:\", response.mensagemErro);",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/relatorios/{{relatorioId}}/status",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"relatorios",
+								"{{relatorioId}}",
+								"status"
+							]
+						},
+						"description": "Retorna o status atual de um relatório. Status possíveis: PENDENTE, PROCESSANDO, PRONTO, EXPIRADO, ERRO"
+					},
+					"response": []
+				},
+				{
+					"name": "Baixar Relatório",
+					"id": "req-014",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/produtos/relatorios/{{relatorioId}}/download",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"produtos",
+								"relatorios",
+								"{{relatorioId}}",
+								"download"
+							]
+						},
+						"description": "Baixa o arquivo do relatório gerado (CSV ou PDF). Retorna 202 se ainda estiver processando. Retorna 404 se expirado ou não encontrado."
+					},
+					"response": []
+				}
+			],
+			"description": "Operações para solicitar e baixar relatórios de produtos em CSV e PDF"
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080",
+			"type": "string"
+		},
+		{
+			"key": "produtoId",
+			"value": "",
+			"type": "string",
+			"description": "ID do produto (UUID). Preencher após criar um produto."
+		},
+		{
+			"key": "relatorioId",
+			"value": "",
+			"type": "string",
+			"description": "ID do relatório (UUID). Preencher após solicitar um relatório."
+		}
+	]
+}

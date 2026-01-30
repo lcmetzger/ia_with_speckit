@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  produtos-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: produtos-api
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+    volumes:
+      # Persistência do banco de dados H2
+      - ./data:/app/data
+      # Persistência de imagens de produtos
+      - ./images:/app/images
+      # Persistência de relatórios gerados
+      - ./reports:/app/reports
+    networks:
+      - produtos-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/produtos"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+
+networks:
+  produtos-network:
+    driver: bridge
+
+volumes:
+  produtos-data:
+  produtos-images:
+  produtos-reports:

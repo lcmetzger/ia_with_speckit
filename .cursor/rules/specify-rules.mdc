@@ -1,0 +1,53 @@
+# sb Development Guidelines
+
+Auto-generated from all feature plans. Last updated: 2026-01-27
+
+## Active Technologies
+- Java 21 (LTS) + Spring Boot 3.2.0 (versão mais recente estável), Spring Data JPA, Spring Web, Spring HATEOAS, SpringDoc OpenAPI, H2 Database, Bean Validation (Jakarta Validation), UUID Creator (com.github.f4b6a3:uuid-creator) (001-produtos-crud)
+- H2 in-memory database (desenvolvimento/testes), PostgreSQL (produção - opcional para aprendizado) (001-produtos-crud)
+- Java 21 (LTS) + Spring Boot 3.2.0+, Spring Data JPA, Spring HATEOAS, SpringDoc OpenAPI, Jakarta Validation, UUID Creator (f4b6a3) (001-produtos-crud)
+- H2 in-memory (desenvolvimento/testes), PostgreSQL (produção recomendado) (001-produtos-crud)
+- Java 21 (LTS) + Spring Boot 3.x (mais recente estável), Spring Data JPA, Spring HATEOAS, SpringDoc OpenAPI, H2 Database, Jakarta Validation, UUID Creator (com.github.f4b6a3:uuid-creator) (001-produtos-crud)
+- H2 in-memory database (desenvolvimento/testes), PostgreSQL (produção futura) (001-produtos-crud)
+- Java 21 (LTS) + Spring Boot 3.2.0, Spring Data JPA, Spring HATEOAS, Jakarta Validation, SpringDoc OpenAPI (001-produtos-crud)
+- H2 Database (desenvolvimento/testes), PostgreSQL (produção) (001-produtos-crud)
+- Java 21 (LTS) + Spring Boot 3.2.0, Spring Data JPA, Spring HATEOAS, Jakarta Validation, SpringDoc OpenAPI, Spring @Async (processamento assíncrono) (002-relatorio-produtos-csv)
+- H2 Database (desenvolvimento/testes), PostgreSQL (produção) para metadados de relatórios; Sistema de arquivos para arquivos CSV (002-relatorio-produtos-csv)
+- Java 21 (LTS) + Spring Boot 3.2.0, Spring Data JPA, Spring HATEOAS, Spring Web, H2 Database, Jakarta Validation, SpringDoc OpenAPI (002-relatorio-produtos-csv)
+- H2 Database (file-based) para persistência de relatórios e produtos; Sistema de arquivos para armazenamento temporário de arquivos CSV (002-relatorio-produtos-csv)
+- Java 21 (LTS) + Spring Boot 3.2.0, Spring Data JPA, Spring HATEOAS, Apache Commons CSV 1.10.0, SpringDoc OpenAPI 2.3.0 (002-relatorio-produtos-csv)
+- H2 Database (desenvolvimento/testes) para metadados de relatórios; Sistema de arquivos local (diretório `reports/`) para arquivos CSV (002-relatorio-produtos-csv)
+- Java 21 (LTS) + Spring Boot 3.2.0, Spring Data JPA, Spring HATEOAS, SpringDoc OpenAPI 2.3.0, Apache Commons CSV 1.10.0 (002-relatorio-produtos-csv)
+- H2 Database (desenvolvimento/testes) para persistência de metadados de relatórios; Sistema de arquivos local para armazenamento de arquivos CSV gerados (002-relatorio-produtos-csv)
+- Java 21 (LTS) + Spring Boot 3.2.0, Spring Data JPA, Spring HATEOAS, SpringDoc OpenAPI 2.3.0, Apache Commons CSV 1.10.0, iText 7 ou Apache PDFBox (para geração de PDF) (002-relatorio-produtos-csv)
+- H2 Database (desenvolvimento/testes) para persistência de metadados de relatórios; Sistema de arquivos local para armazenamento de arquivos CSV e PDF gerados (002-relatorio-produtos-csv)
+- Java 21 (LTS) + Spring Boot 3.2.0, Apache PDFBox 3.0.6 (003-relatorio-pdf-paisagem)
+- Sistema de arquivos local (armazenamento de PDFs gerados) (003-relatorio-pdf-paisagem)
+- Java 21 (LTS) + Spring Boot 3.2.0, Apache PDFBox 3.0.6, Spring Data JPA, H2 Database (dev/test) (003-relatorio-pdf-paisagem)
+- H2 (desenvolvimento/testes), PostgreSQL (produção) - Nenhuma mudança no modelo de dados persistido (003-relatorio-pdf-paisagem)
+
+- Java 21 (LTS) + Spring Boot (versão mais recente estável), Spring Data JPA, Spring Web, Spring HATEOAS, SpringDoc OpenAPI (001-produtos-crud)
+
+## Project Structure
+
+```text
+src/
+tests/
+```
+
+## Commands
+
+# Add commands for Java 21 (LTS)
+
+## Code Style
+
+Java 21 (LTS): Follow standard conventions
+
+## Recent Changes
+- 003-relatorio-pdf-paisagem: Added Java 21 (LTS) + Spring Boot 3.2.0, Apache PDFBox 3.0.6, Spring Data JPA, H2 Database
+- 003-relatorio-pdf-paisagem: Added Java 21 (LTS) + Spring Boot 3.2.0, Apache PDFBox 3.0.6, Spring Data JPA, H2 Database
+- 003-relatorio-pdf-paisagem: Added Java 21 (LTS) + Spring Boot 3.2.0, Apache PDFBox 3.0.6, Spring Data JPA, H2 Database
+
+
+<!-- MANUAL ADDITIONS START -->
+<!-- MANUAL ADDITIONS END -->

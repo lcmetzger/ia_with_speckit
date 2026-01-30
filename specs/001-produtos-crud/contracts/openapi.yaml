@@ -1,0 +1,489 @@
+openapi: 3.0.3
+info:
+  title: API CRUD de Produtos
+  description: |
+    API RESTful nível 3 (HATEOAS) para gerenciamento de produtos.
+    
+    Esta API segue o Richardson Maturity Model nível 3, incluindo HATEOAS 
+    (Hypermedia as the Engine of Application State) em todas as respostas.
+    
+    **Princípios**:
+    - RESTful nível 3 com HATEOAS
+    - Domain Driven Design (DDD)
+    - SOLID
+    - Test-Driven Development (TDD)
+  version: 1.0.0
+  contact:
+    name: Spring Boot Products API
+    email: exemplo@example.com
+
+servers:
+  - url: http://localhost:8080/api
+    description: Servidor local de desenvolvimento
+  - url: https://api.example.com/api
+    description: Servidor de produção (exemplo)
+
+tags:
+  - name: produtos
+    description: Operações CRUD para produtos
+
+paths:
+  /produtos:
+    get:
+      tags:
+        - produtos
+      summary: Listar todos os produtos
+      description: |
+        Retorna lista de produtos ativos com links HATEOAS.
+        Suporta paginação (padrão e máximo: 20 itens por página) e filtros opcionais.
+        Produtos são ordenados alfabeticamente por nome (A-Z) por padrão.
+      operationId: listarProdutos
+      parameters:
+        - name: page
+          in: query
+          description: Número da página (começa em 1)
+          required: false
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: size
+          in: query
+          description: Tamanho da página
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 20
+            description: Tamanho máximo de página é 20 itens (padrão e máximo)
+        - name: ativo
+          in: query
+          description: Filtrar por produtos ativos/inativos
+          required: false
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Lista de produtos retornada com sucesso
+          content:
+            application/hal+json:
+              schema:
+                $ref: '#/components/schemas/ProdutoCollection'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdutoCollection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    post:
+      tags:
+        - produtos
+      summary: Criar novo produto
+      description: Cria um novo produto com validações de domínio
+      operationId: criarProduto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdutoRequest'
+            examples:
+              exemploBasico:
+                value:
+                  nome: "Notebook Dell"
+                  descricao: "Notebook Dell Inspiron 15"
+                  preco: 3499.99
+                  quantidadeEstoque: 10
+                  ativo: true
+      responses:
+        '201':
+          description: Produto criado com sucesso
+          headers:
+            Location:
+              description: URI do recurso criado
+              schema:
+                type: string
+          content:
+            application/hal+json:
+              schema:
+                $ref: '#/components/schemas/ProdutoResponse'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdutoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Conflito - Nome de produto já existe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /produtos/{id}:
+    get:
+      tags:
+        - produtos
+      summary: Buscar produto por ID
+      description: Retorna detalhes de um produto específico com links HATEOAS
+      operationId: buscarProdutoPorId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID do produto (UUID v7)
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          example: "019bffde-cd53-7343-aacd-d218feed4544"
+      responses:
+        '200':
+          description: Produto encontrado
+          content:
+            application/hal+json:
+              schema:
+                $ref: '#/components/schemas/ProdutoResponse'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdutoResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      tags:
+        - produtos
+      summary: Atualizar produto completo
+      description: |
+        Atualiza todos os campos de um produto.
+        Requer todos os campos obrigatórios.
+      operationId: atualizarProduto
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID do produto (UUID v7)
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          example: "019bffde-cd53-7343-aacd-d218feed4544"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdutoRequest'
+      responses:
+        '200':
+          description: Produto atualizado com sucesso
+          content:
+            application/hal+json:
+              schema:
+                $ref: '#/components/schemas/ProdutoResponse'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdutoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito - Nome de produto já existe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    patch:
+      tags:
+        - produtos
+      summary: Atualizar produto parcialmente
+      description: |
+        Atualiza campos específicos de um produto (PATCH).
+        Apenas campos fornecidos serão atualizados.
+      operationId: atualizarProdutoParcial
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID do produto (UUID v7)
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          example: "019bffde-cd53-7343-aacd-d218feed4544"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdutoPatchRequest'
+      responses:
+        '200':
+          description: Produto atualizado com sucesso
+          content:
+            application/hal+json:
+              schema:
+                $ref: '#/components/schemas/ProdutoResponse'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdutoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      tags:
+        - produtos
+      summary: Desativar produto (soft delete)
+      description: |
+        Desativa um produto (soft delete).
+        O produto não será fisicamente removido, apenas marcado como inativo.
+      operationId: desativarProduto
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID do produto (UUID v7)
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          example: "019bffde-cd53-7343-aacd-d218feed4544"
+      responses:
+        '204':
+          description: Produto desativado com sucesso (sem conteúdo)
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  schemas:
+    ProdutoRequest:
+      type: object
+      required:
+        - nome
+        - preco
+        - quantidadeEstoque
+      properties:
+        nome:
+          type: string
+          minLength: 3
+          maxLength: 100
+          description: Nome do produto (único)
+          example: "Notebook Dell Inspiron 15"
+        descricao:
+          type: string
+          maxLength: 500
+          description: Descrição detalhada do produto
+          example: "Notebook Dell Inspiron 15 com processador Intel i5"
+        preco:
+          type: number
+          format: decimal
+          minimum: 0.01
+          multipleOf: 0.01
+          description: Preço do produto em reais (R$)
+          example: 3499.99
+        quantidadeEstoque:
+          type: integer
+          minimum: 0
+          description: Quantidade disponível em estoque
+          example: 10
+        ativo:
+          type: boolean
+          default: true
+          description: Indica se produto está ativo
+          example: true
+
+    ProdutoPatchRequest:
+      type: object
+      description: Campos opcionais para atualização parcial
+      properties:
+        nome:
+          type: string
+          minLength: 3
+          maxLength: 100
+        descricao:
+          type: string
+          maxLength: 500
+        preco:
+          type: number
+          format: decimal
+          minimum: 0.01
+          multipleOf: 0.01
+        quantidadeEstoque:
+          type: integer
+          minimum: 0
+        ativo:
+          type: boolean
+
+    ProdutoResponse:
+      type: object
+      description: Resposta com dados do produto e links HATEOAS
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID único do produto (UUID v7 ordenável por tempo)
+          example: "019bffde-cd53-7343-aacd-d218feed4544"
+        nome:
+          type: string
+          example: "Notebook Dell Inspiron 15"
+        descricao:
+          type: string
+          example: "Notebook Dell Inspiron 15 com processador Intel i5"
+        preco:
+          type: number
+          format: decimal
+          example: 3499.99
+        quantidadeEstoque:
+          type: integer
+          example: 10
+        ativo:
+          type: boolean
+          example: true
+        dataCriacao:
+          type: string
+          format: date-time
+          example: "2026-01-27T10:00:00Z"
+        dataAtualizacao:
+          type: string
+          format: date-time
+          example: "2026-01-27T10:00:00Z"
+        _links:
+          $ref: '#/components/schemas/Links'
+
+    ProdutoCollection:
+      type: object
+      description: Coleção paginada de produtos com links HATEOAS
+      properties:
+        _embedded:
+          type: object
+          properties:
+            produtos:
+              type: array
+              items:
+                $ref: '#/components/schemas/ProdutoResponse'
+        _links:
+          $ref: '#/components/schemas/CollectionLinks'
+        page:
+          type: object
+          properties:
+            size:
+              type: integer
+              example: 20
+            totalElements:
+              type: integer
+              example: 100
+            totalPages:
+              type: integer
+              example: 5
+            number:
+              type: integer
+              example: 0
+
+    Links:
+      type: object
+      description: Links HATEOAS para navegação
+      properties:
+        self:
+          $ref: '#/components/schemas/Link'
+        update:
+          $ref: '#/components/schemas/Link'
+        delete:
+          $ref: '#/components/schemas/Link'
+
+    CollectionLinks:
+      type: object
+      description: Links HATEOAS para coleção paginada
+      properties:
+        self:
+          $ref: '#/components/schemas/Link'
+        first:
+          $ref: '#/components/schemas/Link'
+        prev:
+          $ref: '#/components/schemas/Link'
+        next:
+          $ref: '#/components/schemas/Link'
+        last:
+          $ref: '#/components/schemas/Link'
+
+    Link:
+      type: object
+      description: Link HATEOAS individual
+      properties:
+        href:
+          type: string
+          format: uri
+          example: "/api/produtos/1"
+        templated:
+          type: boolean
+          default: false
+
+    ErrorResponse:
+      type: object
+      description: Resposta de erro padronizada
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          example: "2026-01-27T10:00:00Z"
+        status:
+          type: integer
+          example: 400
+        error:
+          type: string
+          example: "Bad Request"
+        message:
+          type: string
+          example: "Erro de validação"
+        path:
+          type: string
+          example: "/api/produtos"
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                example: "nome"
+              message:
+                type: string
+                example: "Nome é obrigatório"
+
+  responses:
+    BadRequest:
+      description: Requisição inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    InternalServerError:
+      description: Erro interno do servidor
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

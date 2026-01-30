@@ -1,0 +1,186 @@
+openapi: 3.0.3
+info:
+  title: API de Aumento de Preços em Massa
+  description: Endpoint para aplicar aumento percentual de preços em todos os produtos
+  version: 1.0.0
+
+paths:
+  /api/produtos/aumento-precos:
+    post:
+      summary: Aplicar aumento percentual de preços em todos os produtos
+      description: |
+        Aplica um aumento percentual ao preço de todos os produtos do sistema (ativos e inativos).
+        A operação é transacional: todos os produtos são atualizados ou nenhum (em caso de erro).
+        
+        **Fórmula de cálculo**: `novoPreco = precoAtual × (1 + percentual / 100)`
+        
+        **Exemplo**: 
+        - Preço atual: R$ 100,00
+        - Percentual: 10%
+        - Novo preço: R$ 110,00
+        
+      operationId: aplicarAumentoPrecos
+      tags:
+        - Produtos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AumentoPrecoRequest'
+            examples:
+              aumento_10_porcento:
+                summary: Aumento de 10%
+                value:
+                  percentual: 10.0
+              aumento_15_5_porcento:
+                summary: Aumento de 15,5%
+                value:
+                  percentual: 15.5
+      responses:
+        '200':
+          description: Aumento aplicado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AumentoPrecoResponse'
+              examples:
+                sucesso:
+                  summary: Resposta de sucesso
+                  value:
+                    totalProdutosAtualizados: 150
+                    percentualAplicado: 10.5
+                    mensagem: "Aumento de 10.5% aplicado com sucesso a 150 produtos"
+                    _links:
+                      self:
+                        href: "http://localhost:8080/api/produtos/aumento-precos"
+                      produtos:
+                        href: "http://localhost:8080/api/produtos"
+        '400':
+          description: Requisição inválida (percentual inválido)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                percentual_obrigatorio:
+                  summary: Percentual não fornecido
+                  value:
+                    type: "about:blank"
+                    title: "Bad Request"
+                    status: 400
+                    detail: "O campo 'percentual' é obrigatório"
+                    instance: "/api/produtos/aumento-precos"
+                percentual_invalido:
+                  summary: Percentual inválido (zero ou negativo)
+                  value:
+                    type: "about:blank"
+                    title: "Bad Request"
+                    status: 400
+                    detail: "O percentual deve ser maior que zero"
+                    instance: "/api/produtos/aumento-precos"
+        '500':
+          description: Erro interno do servidor
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                erro_servidor:
+                  summary: Erro interno
+                  value:
+                    type: "about:blank"
+                    title: "Internal Server Error"
+                    status: 500
+                    detail: "Ocorreu um erro ao processar a requisição"
+                    instance: "/api/produtos/aumento-precos"
+
+components:
+  schemas:
+    AumentoPrecoRequest:
+      type: object
+      required:
+        - percentual
+      properties:
+        percentual:
+          type: number
+          format: decimal
+          description: Percentual de aumento a ser aplicado (ex: 10.5 para 10,5%)
+          minimum: 0.01
+          exclusiveMinimum: true
+          example: 10.5
+      example:
+        percentual: 10.5
+    
+    AumentoPrecoResponse:
+      type: object
+      properties:
+        totalProdutosAtualizados:
+          type: integer
+          format: int64
+          description: Quantidade total de produtos que receberam o aumento
+          example: 150
+        percentualAplicado:
+          type: number
+          format: decimal
+          description: Percentual que foi aplicado
+          example: 10.5
+        mensagem:
+          type: string
+          description: Mensagem descritiva da operação
+          example: "Aumento de 10.5% aplicado com sucesso a 150 produtos"
+        _links:
+          type: object
+          description: Links HATEOAS para navegação da API
+          properties:
+            self:
+              $ref: '#/components/schemas/Link'
+            produtos:
+              $ref: '#/components/schemas/Link'
+      required:
+        - totalProdutosAtualizados
+        - percentualAplicado
+        - mensagem
+        - _links
+    
+    Link:
+      type: object
+      properties:
+        href:
+          type: string
+          format: uri
+          description: URL do recurso
+          example: "http://localhost:8080/api/produtos"
+    
+    ProblemDetails:
+      type: object
+      description: Formato RFC 7807 Problem Details for HTTP APIs
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI identificando o tipo de problema
+          example: "about:blank"
+        title:
+          type: string
+          description: Título resumido do problema
+          example: "Bad Request"
+        status:
+          type: integer
+          description: Código de status HTTP
+          example: 400
+        detail:
+          type: string
+          description: Descrição detalhada do problema
+          example: "O campo 'percentual' é obrigatório"
+        instance:
+          type: string
+          format: uri
+          description: URI específica que causou o problema
+          example: "/api/produtos/aumento-precos"
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance

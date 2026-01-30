@@ -1,0 +1,334 @@
+openapi: 3.0.3
+info:
+  title: API de Relatórios de Produtos em CSV e PDF
+  description: Endpoints para solicitar geração e download de relatórios de produtos em formato CSV ou PDF
+  version: 1.0.0
+
+paths:
+  /api/produtos/relatorios:
+    post:
+      summary: Solicitar geração de relatório de produtos em CSV ou PDF
+      description: |
+        Solicita a geração de um relatório de produtos em formato CSV ou PDF.
+        A operação é assíncrona: o sistema aceita a solicitação e retorna imediatamente
+        com identificador do relatório. O relatório será processado em background.
+        
+        **Formato**:
+        - Especificado via query parameter `formato` (case-insensitive: `csv`, `CSV`, `pdf`, `PDF`, etc.)
+        - Valores aceitos: `csv` ou `pdf`
+        - Se não especificado, usa CSV como padrão (compatibilidade retroativa)
+        
+        **Filtros disponíveis**:
+        - `ativo`: Filtrar por status ativo/inativo (true = apenas ativos, false = apenas inativos, omitido = todos)
+        
+        **Processamento**:
+        - Relatório é gerado de forma assíncrona
+        - Status inicial: PENDENTE → PROCESSANDO → PRONTO (ou ERRO em caso de falha)
+        - Timeout máximo de 60 segundos para geração
+        - Relatório expira 24 horas após conclusão
+        - Produtos ordenados alfabeticamente por nome (A-Z) usando locale pt-BR
+        - CSV e PDF contêm mesma estrutura de dados (mesmos campos, mesma ordenação)
+        
+      operationId: solicitarRelatorio
+      tags:
+        - Relatórios
+      parameters:
+        - name: formato
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [csv, CSV, pdf, PDF]
+            default: csv
+          description: Formato do relatório (csv ou pdf, case-insensitive). Padrão: csv
+          example: csv
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelatorioRequest'
+            examples:
+              todos_produtos:
+                summary: Relatório de todos os produtos
+                value: {}
+              apenas_ativos:
+                summary: Relatório apenas de produtos ativos
+                value:
+                  ativo: true
+              apenas_inativos:
+                summary: Relatório apenas de produtos inativos
+                value:
+                  ativo: false
+      responses:
+        '202':
+          description: Solicitação aceita para processamento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioResponse'
+              examples:
+                aceito:
+                  summary: Relatório aceito para processamento
+                  value:
+                    id: "550e8400-e29b-41d4-a716-446655440000"
+                    status: "PROCESSANDO"
+                    dataSolicitacao: "2026-01-27T10:00:00Z"
+                    dataExpiracao: null
+                    totalProdutos: null
+                    mensagemErro: null
+                    _links:
+                      self:
+                        href: "http://localhost:8080/api/produtos/relatorios/550e8400-e29b-41d4-a716-446655440000"
+                      status:
+                        href: "http://localhost:8080/api/produtos/relatorios/550e8400-e29b-41d4-a716-446655440000/status"
+                      download:
+                        href: "http://localhost:8080/api/produtos/relatorios/550e8400-e29b-41d4-a716-446655440000/download"
+        '400':
+          description: Requisição inválida (filtros ou formato inválidos)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Erro interno do servidor
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+  /api/produtos/relatorios/{id}/status:
+    get:
+      summary: Verificar status de um relatório
+      description: |
+        Retorna o status atual de um relatório solicitado.
+        Útil para verificar se o relatório está pronto para download.
+      operationId: verificarStatusRelatorio
+      tags:
+        - Relatórios
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Identificador único do relatório
+      responses:
+        '200':
+          description: Status do relatório
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioResponse'
+        '404':
+          description: Relatório não encontrado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+  /api/produtos/relatorios/{id}/download:
+    get:
+      summary: Baixar relatório CSV ou PDF gerado
+      description: |
+        Baixa o arquivo do relatório gerado (CSV ou PDF conforme formato solicitado).
+        
+        **Comportamento**:
+        - Se relatório está PRONTO: retorna arquivo no formato solicitado (200 OK)
+        - Se relatório está PROCESSANDO/PENDENTE: retorna 202 Accepted
+        - Se relatório não existe ou expirou: retorna 404 Not Found
+        
+        **Formato CSV**:
+        - Segue padrão RFC 4180
+        - Encoding UTF-8
+        - Cabeçalhos na primeira linha: id, nome, descricao, preco, quantidadeEstoque, ativo, dataCriacao, dataAtualizacao
+        - Delimitador vírgula
+        - Produtos ordenados alfabeticamente por nome (A-Z) usando locale pt-BR
+        - Datas em formato ISO 8601 UTC (ex: "2026-01-27T10:30:00Z")
+        - Se não houver produtos, retorna CSV com apenas cabeçalhos
+        
+        **Formato PDF**:
+        - Tabela formatada com todos os campos dos produtos
+        - Mesma estrutura de dados do CSV (mesmos campos, mesma ordenação alfabética)
+        - Formatação otimizada para PDF (layout de tabela, possivelmente cabeçalho/rodapé)
+        - Encoding UTF-8 para caracteres especiais
+        - Datas em formato ISO 8601 UTC (ex: "2026-01-27T10:30:00Z")
+        - Se não houver produtos, retorna PDF com apenas cabeçalho de tabela
+        
+      operationId: baixarRelatorio
+      tags:
+        - Relatórios
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Identificador único do relatório
+      responses:
+        '200':
+          description: Arquivo do relatório (CSV ou PDF conforme formato solicitado)
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+              examples:
+                relatorio_csv:
+                  summary: Exemplo de conteúdo CSV
+                  value: |
+                    id,nome,descricao,preco,quantidadeEstoque,ativo,dataCriacao,dataAtualizacao
+                    "550e8400-e29b-41d4-a716-446655440000","Produto A","Descrição do produto A",100.00,10,true,"2026-01-27T10:00:00Z","2026-01-27T10:00:00Z"
+                    "660e8400-e29b-41d4-a716-446655440001","Produto B","Descrição do produto B",200.50,20,true,"2026-01-27T10:05:00Z","2026-01-27T10:05:00Z"
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+              examples:
+                relatorio_pdf:
+                  summary: Exemplo de conteúdo PDF (tabela formatada)
+                  description: PDF contém tabela formatada com mesmos dados do CSV
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                description: Nome do arquivo com extensão apropriada (.csv ou .pdf)
+                example: attachment; filename="relatorio-produtos-550e8400-e29b-41d4-a716-446655440000.csv"
+        '202':
+          description: Relatório ainda está sendo processado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelatorioResponse'
+        '404':
+          description: Relatório não encontrado ou expirado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Erro interno do servidor
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+components:
+  schemas:
+    RelatorioRequest:
+      type: object
+      properties:
+        ativo:
+          type: boolean
+          nullable: true
+          description: Filtro por status ativo/inativo (true = apenas ativos, false = apenas inativos, null/omitido = todos)
+          example: true
+      example:
+        ativo: true
+    
+    RelatorioResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único do relatório
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        status:
+          type: string
+          enum: [PENDENTE, PROCESSANDO, PRONTO, EXPIRADO, ERRO]
+          description: Status atual do relatório
+          example: "PRONTO"
+        formato:
+          type: string
+          enum: [CSV, PDF]
+          description: Formato do relatório (CSV ou PDF)
+          example: "CSV"
+        filtroAtivo:
+          type: boolean
+          nullable: true
+          description: Filtro por status ativo/inativo aplicado (true = apenas ativos, false = apenas inativos, null = todos)
+          example: true
+        dataSolicitacao:
+          type: string
+          format: date-time
+          description: Data e hora da solicitação em formato ISO 8601 UTC
+          example: "2026-01-27T10:00:00Z"
+        dataConclusao:
+          type: string
+          format: date-time
+          nullable: true
+          description: Data e hora da conclusão em formato ISO 8601 UTC (quando status = PRONTO ou ERRO)
+          example: "2026-01-27T10:00:05Z"
+        dataExpiracao:
+          type: string
+          format: date-time
+          nullable: true
+          description: Data e hora de expiração em formato ISO 8601 UTC (24 horas após conclusão, quando status = PRONTO)
+          example: "2026-01-28T10:00:05Z"
+        mensagemErro:
+          type: string
+          nullable: true
+          description: Mensagem de erro (quando status = ERRO)
+          example: null
+        _links:
+          type: object
+          description: Links HATEOAS para navegação da API
+          properties:
+            self:
+              $ref: '#/components/schemas/Link'
+            status:
+              $ref: '#/components/schemas/Link'
+            download:
+              $ref: '#/components/schemas/Link'
+              description: Link para download (apenas quando status = PRONTO)
+      required:
+        - id
+        - status
+        - formato
+        - dataSolicitacao
+        - _links
+    
+    Link:
+      type: object
+      properties:
+        href:
+          type: string
+          format: uri
+          description: URL do recurso
+          example: "http://localhost:8080/api/produtos/relatorios/550e8400-e29b-41d4-a716-446655440000"
+    
+    ProblemDetails:
+      type: object
+      description: Formato RFC 7807 Problem Details for HTTP APIs
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI identificando o tipo de problema
+          example: "about:blank"
+        title:
+          type: string
+          description: Título resumido do problema
+          example: "Bad Request"
+        status:
+          type: integer
+          description: Código de status HTTP
+          example: 400
+        detail:
+          type: string
+          description: Descrição detalhada do problema
+          example: "Filtro inválido fornecido"
+        instance:
+          type: string
+          format: uri
+          description: URI específica que causou o problema
+          example: "/api/produtos/relatorios"
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
