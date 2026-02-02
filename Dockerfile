@@ -31,8 +31,8 @@ RUN groupadd -r spring && useradd -r -g spring spring
 # Copiar JAR do stage de build
 COPY --from=build /app/target/*.jar app.jar
 
-# Criar diretórios necessários com permissões corretas
-RUN mkdir -p /app/data /app/images /app/reports && \
+# Criar diretórios para imagens e relatórios
+RUN mkdir -p /app/images /app/reports && \
     chown -R spring:spring /app
 
 # Mudar para usuário não-root

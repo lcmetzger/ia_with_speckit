@@ -37,7 +37,7 @@ import java.util.Locale;
  * - Mesma estrutura de dados do CSV (mesmos campos, mesma ordenação alfabética)
  * - Formatação otimizada para PDF (layout de tabela, possivelmente cabeçalho/rodapé)
  * - Ordenação alfabética por nome usando locale pt-BR
- * - Formatação de datas em ISO 8601 UTC
+ * - Formatação de datas em padrão brasileiro (DD/MM/YYYY HH:mm)
  * - Suporte a PDF vazio (apenas cabeçalho de tabela)
  * 
  * Algoritmos de Layout:
@@ -65,17 +65,11 @@ public class PdfGenerator {
         "Data Criação", "Data Atualização"
     };
     
-    private static final DateTimeFormatter ISO_8601_FORMATTER = 
-        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'");
-    
-    private static final DateTimeFormatter BRASIL_FORMATTER = 
-        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
-            .withLocale(Locale.forLanguageTag("pt-BR"));
-    
     private static final Collator PT_BR_COLLATOR = 
         Collator.getInstance(Locale.forLanguageTag("pt-BR"));
     
     private static final float MARGIN = 50;
+    @SuppressWarnings("unused") // reservado para cálculo de altura de linha
     private static final float ROW_HEIGHT = 20;
     private static final float HEADER_HEIGHT = 25;
     private static final int FONT_SIZE = 10;
@@ -99,6 +93,7 @@ public class PdfGenerator {
     /**
      * Classe interna para gerenciar configuração de layout durante geração do PDF.
      */
+    @SuppressWarnings("unused") // largurasColunas e fontesPorColuna reservados para extensão futura
     private static class ConfiguracaoLayout {
         int fontSize = 10;
         float lineSpacing = 1.2f;
@@ -142,7 +137,9 @@ public class PdfGenerator {
     
     /**
      * Classe interna para armazenar informações sobre cada coluna do relatório.
+     * Reservada para extensão futura (cálculo dinâmico por coluna).
      */
+    @SuppressWarnings("unused")
     private static class ColunaInfo {
         String nome;
         float larguraMedia;
@@ -298,6 +295,7 @@ public class PdfGenerator {
      * @param numeroLote Número do lote (para logging, começa em 0)
      * @throws IOException Se ocorrer erro ao processar
      */
+    @SuppressWarnings({"unused"}) // numeroLote e recálculos de columnWidths/headersParaUsar
     private static void processarLoteNaPagina(PDDocument document, PDPage page, 
                                              List<Produto> produtosLote, int numeroLote) throws IOException {
         float pageWidth = page.getMediaBox().getWidth();
@@ -314,11 +312,10 @@ public class PdfGenerator {
         PDType1Font fontBold = getFontBold();
         String[] headersParaUsar = incluirDatas ? PDF_HEADERS : obterCabecalhosSemDatas();
         if (!verificarCabecalhosCabem(headersParaUsar, columnWidths, fontBold, HEADER_FONT_SIZE)) {
-            // Se ainda não cabem mesmo sem datas, recalcular sem datas
             incluirDatas = false;
-            headersParaUsar = obterCabecalhosSemDatas();
             columnWidths = calcularLargurasColunas(tableWidth, produtosLote, false);
         }
+        final float[] columnWidthsParaLayout = columnWidths; // fixar para uso em layout e desenho
         
         // Criar configuração de layout inicial
         ConfiguracaoLayout config = new ConfiguracaoLayout();
@@ -327,17 +324,19 @@ public class PdfGenerator {
         config.alturaDisponivel = pageHeight - (2 * MARGIN) - HEADER_HEIGHT;
         
         // Otimizar layout se necessário (reduzir fonte/espaçamento)
-        float larguraNecessaria = calcularLarguraTotal(columnWidths);
+        float larguraNecessaria = calcularLarguraTotal(columnWidthsParaLayout);
         config.otimizar(larguraNecessaria, config.alturaDisponivel);
         
-        // Se otimização mudou incluirDatas, recalcular larguras
+        // Se otimização mudou incluirDatas, recalcular larguras para desenho
+        final boolean incluirDatasDesenho;
+        final float[] columnWidthsDesenho;
         if (config.incluirDatas != incluirDatas) {
-            incluirDatas = config.incluirDatas;
-            headersParaUsar = incluirDatas ? PDF_HEADERS : obterCabecalhosSemDatas();
-            columnWidths = calcularLargurasColunas(tableWidth, produtosLote, incluirDatas);
+            incluirDatasDesenho = config.incluirDatas;
+            columnWidthsDesenho = calcularLargurasColunas(tableWidth, produtosLote, incluirDatasDesenho);
+        } else {
+            incluirDatasDesenho = incluirDatas;
+            columnWidthsDesenho = columnWidthsParaLayout;
         }
-        
-        config.largurasColunas = columnWidths;
         
         // Desenhar página
         float yPosition = pageHeight - MARGIN;
@@ -346,20 +345,18 @@ public class PdfGenerator {
         // Desenhar título centralizado antes do cabeçalho da tabela
         yPosition = desenharTitulo(contentStream, yPosition, pageWidth);
         // Desenhar cabeçalho da tabela (sempre em cada página)
-        yPosition = desenharCabecalho(contentStream, yPosition, columnWidths, tableWidth, incluirDatas);
+        yPosition = desenharCabecalho(contentStream, yPosition, columnWidthsDesenho, tableWidth, incluirDatasDesenho);
         
         // Desenhar linhas de dados com suporte a múltiplas páginas
         // O método desenharLinhasDadosComPaginacao fecha o stream quando cria nova página
         desenharLinhasDadosComPaginacao(document, contentStream, produtosLote, 
-                                       yPosition, columnWidths, incluirDatas, config);
+                                       yPosition, columnWidthsDesenho, incluirDatasDesenho, config);
         
         // Fechar stream se ainda estiver aberto (caso não tenha criado nova página)
-        if (contentStream != null) {
-            try {
-                contentStream.close();
-            } catch (IOException e) {
-                // Stream já pode estar fechado, ignorar
-            }
+        try {
+            contentStream.close();
+        } catch (IOException e) {
+            // Stream já pode estar fechado, ignorar
         }
     }
     
@@ -565,17 +562,9 @@ public class PdfGenerator {
         // Aplicar mínimos
         float[] largurasComMinimos = aplicarLargurasMinimas(largurasMediasComDatas);
         
-        // Verificar se cabeçalhos cabem
-        if (!verificarCabecalhosCabem(PDF_HEADERS, largurasComMinimos, fontBold, HEADER_FONT_SIZE)) {
-            return false; // Cabeçalhos não cabem, omitir datas
-        }
-        
-        // Verificar se largura total cabe
-        if (!calcularSeColunasCabem(largurasComMinimos, larguraDisponivel)) {
-            return false; // Colunas não cabem, omitir datas
-        }
-        
-        return true; // Tudo cabe, incluir datas
+        // Verificar se cabeçalhos cabem e se largura total cabe
+        return verificarCabecalhosCabem(PDF_HEADERS, largurasComMinimos, fontBold, HEADER_FONT_SIZE)
+                && calcularSeColunasCabem(largurasComMinimos, larguraDisponivel);
     }
     
     /**
@@ -616,7 +605,6 @@ public class PdfGenerator {
         // Conforme requisito: reduzir largura da coluna Nome em 20% para otimizar espaço
         float larguraNomeOriginal = largurasMedias[0];
         float larguraNomeReduzida = larguraNomeOriginal * 0.8f;
-        float espacoLiberado = larguraNomeOriginal * 0.2f;
         largurasMedias[0] = larguraNomeReduzida;
         
         // 3.1. Aplicar redução de 20% nas colunas Descrição (índice 1), Preço (índice 2) e Qtd Estoque (índice 3)
@@ -661,6 +649,7 @@ public class PdfGenerator {
      * @param produtos Lista de produtos para calcular proporções
      * @return Array com larguras calculadas para cada coluna (incluindo datas por padrão)
      */
+    @SuppressWarnings("unused")
     private static float[] calcularLargurasColunas(float tableWidth, List<Produto> produtos) throws IOException {
         return calcularLargurasColunas(tableWidth, produtos, true);
     }
@@ -670,6 +659,7 @@ public class PdfGenerator {
      * Mantido para não quebrar código existente que não passa lista de produtos.
      * Nota: Coluna "ID" foi removida. Coluna "Ativo" foi removida anteriormente.
      */
+    @SuppressWarnings("unused")
     private static float[] calcularLargurasColunas(float tableWidth) {
         // Proporções padrão: Nome (25%), Descrição (25%), Preço (15%), 
         // Qtd Estoque (15%), Data Criação (10%), Data Atualização (10%)
@@ -914,7 +904,6 @@ public class PdfGenerator {
         // Altura da página A4 paisagem: 595.28 pontos
         float pageHeight = 595.28f;
         float tableWidth = calcularLarguraTotal(columnWidths);
-        PDPage paginaAtual = document.getPage(document.getNumberOfPages() - 1);
         
         for (Produto produto : produtos) {
             String[] valores = prepararValoresProduto(produto, incluirDatas, columnWidths, fontNormal, config.fontSize);
@@ -940,7 +929,6 @@ public class PdfGenerator {
                 PDPage novaPagina = criarNovaPagina(document);
                 contentStream = new PDPageContentStream(document, novaPagina);
                 contentStream.setFont(fontNormal, config.fontSize);
-                paginaAtual = novaPagina;
                 yPosition = pageHeight - MARGIN;
                 
                 // Redesenhar cabeçalho na nova página
@@ -997,12 +985,10 @@ public class PdfGenerator {
         }
         
         // Fechar stream da última página
-        if (contentStream != null) {
-            try {
-                contentStream.close();
-            } catch (IOException e) {
-                // Ignorar se já estiver fechado
-            }
+        try {
+            contentStream.close();
+        } catch (IOException e) {
+            // Ignorar se já estiver fechado
         }
     }
     
@@ -1061,6 +1047,7 @@ public class PdfGenerator {
      * @deprecated Use desenharLinhasDadosComPaginacao para suporte a múltiplas páginas
      */
     @Deprecated
+    @SuppressWarnings("unused")
     private static float desenharLinhasDados(PDPageContentStream contentStream, List<Produto> produtos,
                                             float yPosition, float[] columnWidths, boolean incluirDatas) throws IOException {
         PDType1Font fontNormal = getFontNormal();
@@ -1118,8 +1105,8 @@ public class PdfGenerator {
                 float larguraDisponivel = columnWidths[i] - 10; // Largura menos padding
                 
                 // Desenhar texto com quebra de linha
-                float yFinal = desenharTextoComQuebra(contentStream, valores[i], textX, yInicialLinha - 15,
-                                                     larguraDisponivel, fontNormal, FONT_SIZE, lineSpacing);
+                desenharTextoComQuebra(contentStream, valores[i], textX, yInicialLinha - 15,
+                                       larguraDisponivel, fontNormal, FONT_SIZE, lineSpacing);
                 
                 xPosition += columnWidths[i];
             }
@@ -1358,6 +1345,6 @@ public class PdfGenerator {
         if (data == null) {
             return "";
         }
-        return data.format(BRASIL_FORMATTER);
+        return data.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withLocale(Locale.forLanguageTag("pt-BR")));
     }
 }

@@ -1,6 +1,26 @@
 version: '3.8'
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: produtos-postgres
+    environment:
+      POSTGRES_DB: produtosdb
+      POSTGRES_USER: produtos
+      POSTGRES_PASSWORD: produtos
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - produtos-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U produtos -d produtosdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
   produtos-api:
     build:
       context: .
@@ -9,13 +29,16 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - SPRING_PROFILES_ACTIVE=docker
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/produtosdb
+      SPRING_DATASOURCE_USERNAME: produtos
+      SPRING_DATASOURCE_PASSWORD: produtos
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+    depends_on:
+      postgres:
+        condition: service_healthy
     volumes:
-      # Persistência do banco de dados H2
-      - ./data:/app/data
-      # Persistência de imagens de produtos
       - ./images:/app/images
-      # Persistência de relatórios gerados
       - ./reports:/app/reports
     networks:
       - produtos-network
@@ -32,6 +55,6 @@ networks:
     driver: bridge
 
 volumes:
-  produtos-data:
+  postgres-data:
   produtos-images:
   produtos-reports:

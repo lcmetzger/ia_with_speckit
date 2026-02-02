@@ -18,23 +18,25 @@ Este projeto é um estudo conduzido por conta própria para evoluir nos estudos 
 - **Stack**:
   - **Linguagem**: Java 21
   - **Framework**: Spring Boot 3.2.0 (Web, Data JPA, HATEOAS, Validation)
-  - **Banco de dados**: H2
+  - **Banco de dados**: PostgreSQL (produção/desenvolvimento); H2 em memória apenas para testes
   - **Documentação da API**: SpringDoc OpenAPI (Swagger)
   - **Utilitários**: UUID Creator, Apache Commons CSV, Apache PDFBox, Jackson
-  - **Testes**: JUnit 5, Mockito, AssertJ
+  - **Testes**: JUnit 5, Mockito, AssertJ (H2 in-memory no perfil `test`)
   - **Build**: Maven
-  - **Containers**: Docker, Docker Compose
+  - **Containers**: Docker, Docker Compose (PostgreSQL 16 + API)
 
 ## Pré-requisitos
 
 - Java 21 (LTS)
 - Maven 3.8+
-- Docker e Docker Compose (opcional, para execução em containers)
+- **PostgreSQL 16** (para execução local) ou **Docker e Docker Compose** (para execução com containers)
 - Postman (opcional, para usar a collection)
 
 ## Como Executar a API
 
 ### Opção 1: Executar diretamente com Maven
+
+Requer PostgreSQL em `localhost:5432` com banco `produtosdb` e usuário/senha `produtos`/`produtos` (ou subir só o Postgres via Docker: `docker compose up -d postgres`).
 
 ```bash
 # Compilar e executar
@@ -42,6 +44,8 @@ mvn spring-boot:run
 ```
 
 ### Opção 2: Executar JAR compilado
+
+Requer PostgreSQL acessível (mesmo usuário/banco acima).
 
 ```bash
 # Compilar o projeto
@@ -51,102 +55,116 @@ mvn clean package
 java -jar target/produtos-api-1.0.0-SNAPSHOT.jar
 ```
 
-### Opção 3: Executar com Docker
+### Opção 3: Executar com Docker (recomendado)
 
-A execução com Docker oferece isolamento completo, portabilidade e facilita o desenvolvimento colaborativo. Os diretórios `data/`, `images/` e `reports/` são mapeados como volumes Docker, garantindo persistência dos dados mesmo após parar os containers.
+O Docker Compose sobe **PostgreSQL 16** e a **API**. A API só inicia após o Postgres estar saudável (`depends_on` + healthcheck). Os diretórios `images/` e `reports/` são mapeados como volumes; o banco persiste no volume nomeado `postgres-data`.
 
 #### Execução Rápida com Docker Compose
 
 ```bash
-# Construir e executar
-docker-compose up --build
+# Construir e executar (PostgreSQL + API)
+docker compose up --build
 
 # Executar em background
-docker-compose up -d --build
+docker compose up -d --build
 
-# Ver logs
-docker-compose logs -f produtos-api
+# Ver logs da API
+docker compose logs -f produtos-api
+
+# Ver logs do Postgres
+docker compose logs -f postgres
 
 # Parar os containers
-docker-compose down
+docker compose down
 
-# Parar e remover volumes (limpa dados)
-docker-compose down -v
+# Parar e remover volumes (apaga dados do banco)
+docker compose down -v
 ```
 
-#### Build Manual da Imagem Docker
+#### Executar apenas o PostgreSQL (API local)
 
 ```bash
-# Construir imagem
+# Subir só o Postgres
+docker compose up -d postgres
+
+# Rodar a API na máquina (usa localhost:5432)
+mvn spring-boot:run
+```
+
+#### Build manual da imagem da API
+
+A API precisa de variáveis de ambiente ou perfil `docker` apontando para o Postgres. Use o Compose para subir tudo; para apenas buildar a imagem:
+
+```bash
 docker build -t produtos-api:latest .
-
-# Executar container manualmente
-docker run -d \
-  --name produtos-api \
-  -p 8080:8080 \
-  -v $(pwd)/data:/app/data \
-  -v $(pwd)/images:/app/images \
-  -v $(pwd)/reports:/app/reports \
-  produtos-api:latest
 ```
 
-#### Gerenciamento de Dados
+#### Gerenciamento de Dados (PostgreSQL)
 
 ```bash
-# Ver volumes criados
+# Listar volumes
 docker volume ls
 
-# Backup dos dados
-docker run --rm \
-  -v produtos-api_data:/data \
-  -v $(pwd):/backup \
-  alpine tar czf /backup/data-backup.tar.gz /data
+# Acessar o PostgreSQL via linha de comando
+docker compose exec postgres psql -U produtos -d produtosdb -c "\dt"
 
-# Limpar tudo (incluindo volumes)
-docker-compose down -v
+# Backup do banco (dump)
+docker compose exec postgres pg_dump -U produtos produtosdb > backup.sql
+
+# Restaurar (exemplo)
+docker compose exec -T postgres psql -U produtos -d produtosdb < backup.sql
+
+# Remover tudo incluindo volumes
+docker compose down -v
 ```
 
 #### Por que usar Docker?
 
-- **Isolamento e Portabilidade**: Ambiente consistente entre desenvolvimento, testes e produção, eliminando problemas de "funciona na minha máquina"
-- **Persistência de Dados**: Volumes Docker garantem que dados do banco H2, imagens e relatórios sejam preservados
-- **Facilita CI/CD**: Execução automatizada de testes e builds reproduzíveis
-- **Processamento Assíncrono**: Containers suportam execução em background, ideal para relatórios assíncronos
-- **Segurança**: Execução como usuário não-root, isolamento de rede e controle de recursos
+- **PostgreSQL em container**: Banco pronto, sem instalação local; mesma versão para todos
+- **Ordem de subida**: API só sobe quando o Postgres está pronto (healthcheck)
+- **Persistência**: Volume `postgres-data` para o banco; `./images` e `./reports` para arquivos
+- **Isolamento e portabilidade**: Ambiente reproduzível em qualquer máquina
+- **Segurança**: API como usuário não-root; rede isolada entre serviços
 
 #### Estrutura de Arquivos Docker
 
-O projeto inclui os seguintes arquivos para suporte Docker:
-
 ```
 .
-├── Dockerfile              # Build multi-stage otimizado
-├── docker-compose.yml      # Orquestração de serviços
-├── .dockerignore          # Arquivos ignorados no build
+├── Dockerfile              # Build multi-stage da API (sem banco embutido)
+├── docker-compose.yml      # Serviços: postgres + produtos-api
+├── .dockerignore           # Arquivos ignorados no build
 └── src/main/resources/
-    └── application-docker.yml  # Configuração específica para Docker
+    └── application-docker.yml   # Perfil docker: datasource postgres:5432, paths /app/...
 ```
 
-**Características da Implementação:**
-- **Dockerfile Multi-Stage**: Build otimizado que resulta em imagem ~50% menor
-- **Segurança**: Execução como usuário não-root com permissões corretas
-- **Healthcheck**: Monitoramento automático da saúde do container
-- **Performance**: Cache de dependências Maven e build incremental
+**Pontos importantes:**
+- **Dois serviços**: `postgres` (porta 5432) e `produtos-api` (porta 8080)
+- **Healthcheck do Postgres**: `pg_isready`; a API usa `depends_on: postgres, condition: service_healthy`
+- **Dockerfile**: Multi-stage, usuário não-root, healthcheck HTTP na API
 
 > 💡 **Dica**: Para troubleshooting específico do Docker, consulte a seção [Troubleshooting](#troubleshooting) abaixo.
 
 A API estará disponível em: **http://localhost:8080**
+
+### Configuração (perfis)
+
+| Perfil | Arquivo | Uso |
+|--------|---------|-----|
+| **default** | `application.yml` | Execução local: PostgreSQL em `localhost:5432`, diretórios `reports/` e `images/` relativos ao projeto |
+| **docker** | `application-docker.yml` | Docker Compose: datasource `postgres:5432`, diretórios `/app/reports` e `/app/images` |
+| **test** | `application-test.yml` (em `src/test/resources`) | Testes: H2 em memória, `ddl-auto: create-drop` |
+
+O perfil é ativado por `SPRING_PROFILES_ACTIVE` (no Docker Compose está `docker`) ou pelo contexto de teste.
 
 ## Acessar Recursos
 
 - **API Base**: http://localhost:8080/api
 - **Swagger UI**: http://localhost:8080/swagger-ui.html
 - **API Docs (JSON)**: http://localhost:8080/v3/api-docs
-- **H2 Console**: http://localhost:8080/h2-console
-  - **Execução Local**: JDBC URL: `jdbc:h2:file:./data/produtosdb` ou para memória: `jdbc:h2:mem:produtosdb`
-  - **Execução Docker**: JDBC URL: `jdbc:h2:file:/app/data/produtosdb`
-  - Username: `sa`
-  - Password: (vazio)
+- **PostgreSQL** (linha de comando):
+  - **Com Docker**: `docker compose exec postgres psql -U produtos -d produtosdb`
+  - **Local**: `psql -h localhost -p 5432 -U produtos -d produtosdb` (senha: `produtos`)
+  - Exemplos: `\dt` (tabelas), `SELECT * FROM produto LIMIT 5;`
 
 ## Como Executar os Testes
 
@@ -732,54 +750,52 @@ src/main/java/com/example/produtos/
 - **Spring Data JPA**: Persistência de dados
 - **Spring HATEOAS**: Implementação de REST nível 3
 - **SpringDoc OpenAPI**: Documentação da API (Swagger)
-- **H2 Database**: Banco de dados em memória para desenvolvimento
+- **PostgreSQL**: Banco de dados (produção e desenvolvimento); driver JDBC gerenciado pelo Spring Boot
+- **H2**: Apenas em testes (perfil `test`, banco em memória)
 - **UUID Creator**: Geração de UUID v7
 - **JUnit 5**: Framework de testes
 - **Mockito**: Mocking em testes
 - **AssertJ**: Assertions fluentes
-- **Apache PDFBox**: Geração de relatórios PDF
+- **Apache PDFBox**: Geração de relatórios PDF (orientação paisagem)
+- **Apache Commons CSV**: Exportação CSV
 - **Jackson**: Processamento JSON
 
 ## Troubleshooting
 
-### API não inicia
+### API não inicia (execução local)
 
-- Verifique se a porta 8080 está disponível
-- Verifique se o Java 21 está instalado: `java -version`
-- Verifique se o Maven está instalado: `mvn -version`
+- **PostgreSQL**: Verifique se o Postgres está rodando em `localhost:5432` e se o banco `produtosdb` e o usuário `produtos` existem (ou suba só o Postgres: `docker compose up -d postgres`)
+- **Porta 8080**: Verifique se está livre: `lsof -i :8080` (Linux/macOS) ou `netstat -ano | findstr :8080` (Windows)
+- **Java/Maven**: `java -version` (21) e `mvn -version`
 
 ### Erro ao executar testes
 
-- Certifique-se de que o Java 21 está configurado
-- Execute `mvn clean` antes de executar os testes
-- Verifique se não há processos usando a porta 8080
+- Os testes usam H2 em memória (perfil `test`); não precisam de PostgreSQL
+- Execute `mvn clean test`; evite processos na porta 8080 durante testes que subam o contexto
 
 ### Relatório não é gerado
 
-- Verifique se há produtos no banco de dados
-- Verifique os logs da aplicação para erros
-- Aguarde alguns segundos após solicitar o relatório (processamento assíncrono)
+- Verifique se há produtos no banco
+- Confira os logs da aplicação; relatórios são assíncronos — aguarde alguns segundos após solicitar
 
 ### Erro ao fazer upload de imagem
 
-- Verifique se o formato é JPEG ou PNG
-- Verifique se o tamanho do arquivo é menor que 5MB
-- Verifique se o diretório `images` existe e tem permissões de escrita
+- Formato: JPEG ou PNG; tamanho máximo 5MB
+- Diretório `images` (ou `/app/images` no Docker) deve existir e ter permissão de escrita
 
 ### Problemas com Docker
 
-**Container não inicia:**
-- Verifique os logs detalhados: `docker-compose logs produtos-api`
-- Verifique se a porta 8080 está em uso: `lsof -i :8080` (Linux/macOS) ou `netstat -ano | findstr :8080` (Windows)
-- Verifique permissões dos volumes: `ls -la data/ images/ reports/`
+**API ou Postgres não sobem:**
+- Logs: `docker compose logs produtos-api` e `docker compose logs postgres`
+- Portas em uso: 8080 (API) e 5432 (Postgres)
+- Rebuild: `docker compose build --no-cache && docker compose up`
 
-**Dados não persistem:**
-- Verifique se volumes estão mapeados corretamente: `docker-compose config`
-- Verifique conteúdo dos volumes: `docker exec -it produtos-api ls -la /app/data`
-- Certifique-se de não usar `docker-compose down -v` acidentalmente (remove volumes)
+**Dados do banco não persistem:**
+- O banco fica no volume nomeado `postgres-data`; não use `docker compose down -v` se quiser manter os dados
+- Ver volumes: `docker volume ls`; inspecionar: `docker compose config`
 
-**Rebuild completo:**
-- Remover tudo e reconstruir: `docker-compose down -v && docker-compose build --no-cache && docker-compose up`
+**Consultar o banco dentro do container:**
+- `docker compose exec postgres psql -U produtos -d produtosdb -c "\dt"`
 
 ## Documentação Adicional
 
@@ -791,6 +807,96 @@ src/main/java/com/example/produtos/
   - [Docker Compose Documentation](https://docs.docker.com/compose/)
   - [Spring Boot Docker Guide](https://spring.io/guides/gs/spring-boot-docker/)
 
-## Licença
+---
 
-Este projeto é um exemplo educacional.
+## Análise conclusiva: uso do Spec Kit (Speckit / Specify) para desenvolvimento
+
+Este projeto utilizou um fluxo de **especificação orientada a IA** apoiado nas pastas **`specs/`** e **`.specify/`** e nos comandos **Speckit** do Cursor-agent. 
+
+### O que existe no projeto
+
+**Pasta `specs/`**  
+Contém uma pasta por feature, numerada e nomeada:
+
+- **`001-produtos-crud`** – CRUD de produtos e upload/download de imagens  
+- **`002-relatorio-produtos-csv`** – Relatório de produtos em CSV e PDF  
+- **`003-relatorio-pdf-paisagem`** – Ajuste do PDF para paisagem e layout  
+
+Em cada feature há, em geral:
+
+- **`spec.md`** – Especificação: descrição da feature, **Clarifications** (sessões de perguntas e respostas com o usuário), User Stories priorizadas (P1, P2, …) e Acceptance Scenarios (Given/When/Then).
+- **`plan.md`** – Plano técnico.
+- **`tasks.md`** – Tarefas derivadas do plano.
+- **`checklists/`** – Checklist de requisitos e de aspectos (ex.: imagens, API).
+- **`contracts/`** – Contratos em YAML (ex.: OpenAPI, endpoints de relatório, aumento de preço).
+- **`data-model.md`**, **`research.md`**, **`quickstart.md`** – Modelo de dados, pesquisa e guia rápido.
+- **`ANALYSIS_REPORT.md`** (e em uma delas **`CONSISTENCY_ANALYSIS.md`**) – Relatórios de análise e consistência.
+
+**Pasta `.specify/`**
+
+- **`memory/constitution.md`** – “Constituição” do projeto: princípios obrigatórios (TDD, REST nível 3, DDD, SOLID, camadas, documentação, YAGNI), stack (Java 21, Spring Boot, H2/PostgreSQL, etc.), workflow (Git, testes, estrutura de pacotes DDD) e governança (versão da constituição, uso dos templates em `.specify/templates/`).
+- **`templates/`** – Modelos para spec, plan, tasks, checklist e agent-file.
+- **`scripts/bash/`** – Scripts para checagem de pré-requisitos, criação de nova feature, setup de plano e atualização de contexto para o agente.
+
+**Comandos Cursor (`.cursor/commands/`)**  
+Comandos Speckit que orquestram o fluxo:
+
+- **speckit.specify** – Criar/atualizar a especificação a partir da descrição em linguagem natural; pode repassar para **speckit.plan** (plano) e **speckit.clarify** (clarificações).
+- **speckit.plan**, **speckit.tasks** – Plano técnico e tarefas.
+- **speckit.clarify** – Esclarecer requisitos da spec.
+- **speckit.implement**, **speckit.checklist**, **speckit.constitution**, **speckit.analyze**, **speckit.taskstoissues** – Implementação, checklist, constituição, análise e conversão de tarefas em issues.
+
+Há ainda **`.cursor/rules/specify-rules.mdc`** para regras do fluxo Specify.
+
+### Vantagens observadas
+
+1. **Rastreabilidade** – Do texto do usuário → Clarifications em `spec.md` → User Stories e Acceptance Scenarios → plan → tasks. Fica documentado o “porquê” de decisões (ex.: UUID v7, locale pt-BR, truncamento com “…”, omissão da coluna ID no PDF).
+2. **Redução de ambiguidade** – As sessões de Clarifications em cada `spec.md` registram perguntas e respostas (ex.: formato de data, comportamento em timeout, critérios de truncamento). Isso reduz interpretações erradas na implementação.
+3. **Consistência de princípios** – A constituição em `.specify/memory/constitution.md` fixa TDD, REST nível 3, DDD, SOLID e estrutura de pacotes. Os templates em `.specify/templates/` padronizam spec, plan e tasks.
+4. **Contratos explícitos** – A pasta `contracts/` em cada feature (OpenAPI, endpoints específicos) dá uma referência clara para a API e para os relatórios.
+5. **Análise e consistência** – Os arquivos `ANALYSIS_REPORT.md` e `CONSISTENCY_ANALYSIS.md` mostram uso do fluxo para checagem de alinhamento e inconsistências entre spec e outros artefatos.
+6. **Evolução da spec documentada** – Em specs como a 003, várias “Sessions” e “Atualização” em `spec.md` mostram a evolução dos requisitos (ex.: remoção da coluna ID, truncamento, omissão de datas) sem perder o histórico.
+
+### Desvantagens e riscos observados
+
+1. **Volume de artefatos** – Cada feature gera vários arquivos (spec, plan, tasks, checklists, contracts, data-model, research, quickstart, analysis). Há custo de manutenção e risco de desatualização se não houver disciplina para revisar.
+2. **Constituição e stack desatualizados** – A constituição ainda cita “H2 (desenvolvimento/testes) ou PostgreSQL (produção)”; o projeto passou a usar PostgreSQL também em desenvolvimento e Docker. Princípios continuam válidos, mas trechos de stack precisam ser revisados para refletir o estado atual.
+3. **Specs longas e várias sessões** – Especialmente na 003, várias sessões de Clarifications e “Atualização” deixam o `spec.md` longo e exigem cuidado para não haver contradição entre trechos antigos e novos (ex.: quebra de linha vs. truncamento foi resolvido em clarificação explícita).
+4. **Sincronização manual** – Contratos em YAML e texto em `spec.md` não são sincronizados automaticamente com o código (controllers, DTOs, OpenAPI gerado). Qualquer mudança só no código ou só na spec gera desvio se não houver processo de atualização.
+5. **Curva de uso** – O fluxo depende de vários comandos (specify, plan, tasks, clarify, implement, checklist, etc.) e da estrutura de pastas. Novos colaboradores precisam entender a ordem e o propósito de cada passo.
+6. **Scripts e templates** – Os scripts em `.specify/scripts/bash/` e os templates em `.specify/templates/` precisam ser mantidos quando o processo ou a estrutura de features mudar; senão, o fluxo pode quebrar ou ficar obsoleto.
+
+### Cuidados com o versionamento Git
+
+A documentação do Spec Kit não detalha uma política de Git; o fluxo depende de **branch por feature** e do **alinhamento entre branch e pasta em `specs/`**. Abaixo, os cuidados que este projeto recomenda com base no comportamento real dos comandos e scripts.
+
+1. **Padrão de branch e pasta**  
+   O script `create-new-feature.sh` (usado pelo speckit.specify) cria a branch e a pasta com **o mesmo nome**: `###-short-name` (três dígitos, hífen, nome curto). Ex.: branch `001-produtos-crud` e pasta `specs/001-produtos-crud`. Os comandos **speckit.plan** e **setup-plan.sh** exigem que você esteja **em uma branch que comece com três dígitos e hífen** (`^[0-9]{3}-`). Se estiver em `main` ou em uma branch que não siga esse padrão, os scripts falham com mensagem do tipo “Not on a feature branch”.
+
+2. **Numeração da próxima feature**  
+   O próximo número (001, 002, 003, …) é obtido a partir de **branches remotas, branches locais e pastas em `specs/`**. Para evitar que duas pessoas usem o mesmo número, **sempre faça `git fetch --all --prune`** (ou equivalente) antes de rodar o fluxo que cria nova feature. Quem criar a branch primeiro “leva” o número; o outro pode acabar com número seguinte ou conflito se criar manualmente.
+
+3. **O que commitar e quando**  
+   A constituição pede “commits descritivos” (ex.: `feat:`, `fix:`, `docs:`); o template de tasks sugere “commit after each task or logical group”. O Spec Kit **não define** se spec, plano e tasks devem ir no mesmo commit que o código ou em commits separados. Recomenda-se **incluir no mesmo branch da feature** tanto os artefatos de spec (`spec.md`, `plan.md`, `tasks.md`, checklists, contracts) quanto o código, e fazer commits por etapa (ex.: `docs: spec e plano da feature 003`, `feat: geração de PDF em paisagem`), para manter rastreabilidade.
+
+4. **Evitar**  
+   - Criar branch manualmente com nome que não siga `###-short-name` (ex.: `feature/001` ou `001_produtos`): os scripts procuram branch/pasta pelo padrão e pelo prefixo numérico.  
+   - Ficar em `main` (ou branch sem prefixo numérico) ao rodar speckit.plan ou scripts que dependem de “feature branch”.  
+   - Renomear só a branch ou só a pasta em `specs/` sem ajustar a outra: o script `find_feature_dir_by_prefix` associa branch à pasta pelo **prefixo de três dígitos**; se houver mais de uma pasta com o mesmo prefixo (ex.: `004-a` e `004-b`), o script emite erro.  
+   - Esquecer de commitar alterações em `specs/` quando a spec evoluir (clarificações, novos requisitos): o repositório deixa de ser a referência viva da feature.
+
+5. **Múltiplas branches para a mesma spec**  
+   O código em `common.sh` permite que **várias branches compartilhem a mesma pasta em `specs/`** pelo prefixo numérico (ex.: `004-fix-bug` e `004-add-feature` ambas usam `specs/004-...` se existir apenas uma pasta `004-*`). Isso é útil para correções ou variantes da mesma feature, mas exige cuidado para não sobrescrever alterações da spec em branches diferentes; definir no time quem atualiza `spec.md`/plan/tasks evita conflitos.
+
+6. **Merge para `main` (ou tronco)**  
+   O Spec Kit **não define** quando fazer merge da feature para a branch principal. Fica a critério do projeto: por exemplo, merge quando a feature estiver implementada e testada, com spec e código revisados. Definir essa política no projeto (e, se possível, documentá-la no README ou na constituição) evita dúvidas sobre o momento de integrar.
+
+7. **Repositório sem Git**  
+   Se o projeto não for um repositório Git, os scripts detectam e não criam branch; a pasta em `specs/` ainda é criada e o número é obtido apenas pelas pastas existentes em `specs/`. O fluxo de spec/plan/tasks pode ser usado, mas sem histórico de branches e merges.
+
+Em resumo: **use sempre branches no formato `###-short-name`**, **faça fetch antes de criar nova feature**, **mantenha spec e código no mesmo branch com commits descritivos** e **defina no projeto a política de merge para a branch principal**, pois isso não vem definido na documentação do Speckit.
+
+### Conclusão
+
+O uso do Spec Kit (pastas **`specs/`** e **`.specify/`** e comandos Speckit no Cursor) neste projeto trouxe **especificações rastreáveis**, **clarificações registradas** e **princípios estáveis** (constituição + templates), o que ajudou a alinhar implementação com requisitos e a evoluir features (ex.: 001 → 002 → 003) com critérios de aceite explícitos. Em contrapartida, há **custo de manutenção** (muitos arquivos, constituição e contratos a manter atualizados), **risco de desvio** entre spec, contratos e código se não houver disciplina de atualização, e **complexidade de processo** para quem não está habituado ao fluxo. Para um projeto de estudo (MBA, boas práticas, IA no desenvolvimento), o ganho em documentação e clareza foi relevante; em projetos com prazo muito curto ou equipe que não adote o fluxo, o overhead pode superar o benefício. Recomenda-se revisar periodicamente a constituição e os trechos de stack (ex.: banco, Docker) e manter apenas as specs/contracts que forem realmente usadas como referência viva.
+
